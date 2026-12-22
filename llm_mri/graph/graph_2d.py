@@ -227,20 +227,64 @@ class Graph2D(Graph):
 
             graphs_list.append(G)
 
-        # composeing graphs
+        # composing graphs
         if len(graphs_list) > 1:
-            g1, g2 = graphs_list[0], graphs_list[1]
-            g_composed = nx.compose(g1, g2)
-
-            # mark overlaps
-            duplicates = set(g1.edges()) & set(g2.edges())
-            for e in duplicates:
-                g_composed.edges[e]['overlap'] = True
+            g_composed = self._compose_category_graphs(graphs_list, category_list)
         else:
             g_composed = graphs_list[0]
 
         g_composed.graph['label_names'] = category_list
         g_composed.graph['layers'] = self.num_layers
+
+        return g_composed
+
+    def _compose_category_graphs(self, graphs_list, category_list):
+        """
+        Merges one graph per category into a single graph.
+
+        An edge used by several categories counts every sample that crosses it:
+        its "weight" is the sum of the per-category weights, so the result does
+        not depend on the order of the categories and matches the graph built
+        from all samples. Each edge also keeps the weight of every category in
+        "weight_<category>" (0 when the category does not use it), its "label"
+        is the index of the category with the largest weight (ties go to the
+        first category in category_list), and "overlap" is True when more than
+        one category uses it.
+
+        Args:
+            graphs_list (list): One DiGraph per category, in the same order as category_list.
+            category_list (list): The category names.
+
+        Returns:
+            DiGraph: The composed graph.
+        """
+        per_category_keys = [f"weight_{name}" for name in category_list]
+
+        g_composed = nx.DiGraph()
+
+        for name, graph in zip(category_list, graphs_list):
+            g_composed.add_nodes_from(graph.nodes(data=True))
+
+            for u, v, data in graph.edges(data=True):
+                if not g_composed.has_edge(u, v):
+                    g_composed.add_edge(
+                        u,
+                        v,
+                        weight=0,
+                        level=data["level"],
+                        **{key: 0 for key in per_category_keys},
+                    )
+
+                g_composed[u][v]["weight"] += data["weight"]
+                g_composed[u][v][f"weight_{name}"] = data["weight"]
+
+        for _, _, data in g_composed.edges(data=True):
+            category_weights = [data[key] for key in per_category_keys]
+            dominant = category_weights.index(max(category_weights))
+            data["label"] = self.class_names.index(category_list[dominant])
+
+            if sum(weight > 0 for weight in category_weights) > 1:
+                data["overlap"] = True
 
         return g_composed
 
