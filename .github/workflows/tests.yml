@@ -29,7 +29,8 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      # pygraphviz is built from source and needs the Graphviz headers.
+      # pygraphviz >= 2.0 ships prebuilt wheels; the Graphviz headers are only a
+      # fallback in case pip ever has to build it from source.
       - name: Install system dependencies
         run: |
           sudo apt-get update
