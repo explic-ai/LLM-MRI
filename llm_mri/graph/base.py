@@ -63,24 +63,32 @@ class Graph(ABC):
             return ['gray']
         
         # assign labels to variables for clarity
-        label1, label2 = [self.class_names.index(categ) for categ in G.graph['label_names']]
+        name1, name2 = G.graph['label_names']
+        label1, label2 = self.class_names.index(name1), self.class_names.index(name2)
 
         # initialize dictionaries to count label activations per node
         label1_counts = {node: 0 for node in G.nodes()}
         label2_counts = {node: 0 for node in G.nodes()}
 
+        def category_weight(data, name, label):
+            # Composed 2D graphs keep each category's weight on the edge, so an
+            # edge shared by both categories counts for each of them
+            if f'weight_{name}' in data:
+                return data[f'weight_{name}']
+
+            # Otherwise the whole edge belongs to the category in its label
+            # (default weight is 1 if not specified)
+            return data.get('weight', 1) if data.get('label') == label else 0
+
         # iterate over all edges to count label activations
         for u, v, data in G.edges(data=True):
-            label = data.get('label')
-            weight = data.get('weight', 1)  # default weight is 1 if not specified
+            weight1 = category_weight(data, name1, label1)
+            weight2 = category_weight(data, name2, label2)
 
-            if label == label1:
-                label1_counts[u] += weight
-                label1_counts[v] += weight
-
-            elif label == label2:
-                label2_counts[u] += weight
-                label2_counts[v] += weight
+            label1_counts[u] += weight1
+            label1_counts[v] += weight1
+            label2_counts[u] += weight2
+            label2_counts[v] += weight2
 
         # retrieve the specified divergent colormap
         cmap = plt.get_cmap(colormap)

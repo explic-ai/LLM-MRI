@@ -1,0 +1,58 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11"]
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # pygraphviz >= 2.0 ships prebuilt wheels; the Graphviz headers are only a
+      # fallback in case pip ever has to build it from source.
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y graphviz libgraphviz-dev
+
+      # Install the CPU-only build of torch first so pip does not pull the
+      # (multi-GB) CUDA wheels when resolving the package dependencies.
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e .
+          pip install pytest pytest-cov
+
+      - name: Run pytest
+        run: |
+          set +e
+          pytest --cov=llm_mri --cov-report=term-missing
+          status=$?
+          # Exit code 5 means "no tests collected": don't fail the build for that.
+          if [ "$status" -eq 5 ]; then
+            echo "::warning::No tests were collected."
+            exit 0
+          fi
+          exit $status
