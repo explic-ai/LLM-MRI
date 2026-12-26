@@ -13,6 +13,8 @@ grid cell of every sample, so the expected weights are known exactly. No model
 is downloaded.
 """
 
+import warnings
+
 import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 import networkx as nx
@@ -149,6 +151,42 @@ def test_tied_edge_is_labelled_with_first_category(categories, expected_label):
 
     assert (data["weight_a"], data["weight_b"]) == (1, 1)
     assert data["label"] == graph2d.class_names.index(expected_label)
+
+
+# --- Repeated and empty category names ------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "categories, expected, message",
+    [
+        (["a", "a"], ["a"], "Repeated"),
+        (["b", "a", "b"], ["b", "a"], "Repeated"),
+        (["", "a"], ["a"], "Empty"),
+        (["a", "", "b"], ["a", "b"], "Empty"),
+        (["", ""], [""], "Repeated"),
+    ],
+)
+def test_repeated_and_empty_categories_are_ignored(
+    graph2d, categories, expected, message
+):
+    """They raise a warning and the graph is the one of the remaining names."""
+    with pytest.warns(UserWarning, match=message):
+        G = graph2d.build_graph(categories)
+
+    reference = graph2d.build_graph(expected)
+
+    assert G.graph["label_names"] == expected
+    assert dict(G.nodes(data=True)) == dict(reference.nodes(data=True))
+    assert {(u, v): d for u, v, d in G.edges(data=True)} == {
+        (u, v): d for u, v, d in reference.edges(data=True)
+    }
+
+
+@pytest.mark.parametrize("categories", [None, "", [""], "a", ["a", "b"]])
+def test_valid_categories_do_not_warn(graph2d, categories):
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message=".*were ignored")
+        graph2d.build_graph(categories)
 
 
 # --- Node colours (Graph._generate_node_colors) ---------------------------------

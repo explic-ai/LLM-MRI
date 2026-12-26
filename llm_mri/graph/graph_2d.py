@@ -1,4 +1,5 @@
 from .base import Graph
+import warnings
 import pandas as pd
 from typing import Union, List
 import networkx as nx
@@ -155,7 +156,9 @@ class Graph2D(Graph):
         for a given label (category) passed as a parameter.
 
         Args:
-            category_name (str): The name of the category. Default is an empty string.
+            category_list (str or list): The category name, or a list of them. By
+                default (None or ""), all samples are used. In a list with several
+                items, repeated and empty names are ignored with a warning.
 
         Returns:
             Graph: The networkx graph representing the activations.
@@ -167,6 +170,8 @@ class Graph2D(Graph):
 
         if isinstance(category_list, str):
             category_list = [category_list]
+
+        category_list = self._clean_category_list(category_list)
 
         # Storing categories used to generate the graph
         self.category_list = category_list
@@ -237,6 +242,38 @@ class Graph2D(Graph):
         g_composed.graph['layers'] = self.num_layers
 
         return g_composed
+
+    def _clean_category_list(self, category_list):
+        """
+        Drops repeated and empty names from a list of categories, with a warning.
+
+        A repeated category would have its samples counted twice, and "" (all
+        samples) cannot be combined with specific categories. When "" is the only
+        name given, it is kept and still means all samples.
+
+        Args:
+            category_list (list): The category names.
+
+        Returns:
+            list: The names to use, in the order they were given.
+        """
+        cleaned = list(dict.fromkeys(category_list))
+
+        if len(cleaned) < len(category_list):
+            warnings.warn(
+                f"Repeated categories in {category_list} were ignored.",
+                stacklevel=3,
+            )
+
+        if len(cleaned) > 1 and "" in cleaned:
+            cleaned.remove("")
+            warnings.warn(
+                f"Empty category names in {category_list} were ignored. To use all "
+                "samples, call it without any category.",
+                stacklevel=3,
+            )
+
+        return cleaned
 
     def _compose_category_graphs(self, graphs_list, category_list):
         """
