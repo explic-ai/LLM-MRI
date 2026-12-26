@@ -3,6 +3,7 @@ pandas==2.2.2
 nltk==3.8.1
 seaborn==0.13.2
 datasets==2.19.1
+pyarrow==25.0.1
 torch==2.0.1
 transformers==4.41.0
 umap-learn==0.5.6
